@@ -1,0 +1,149 @@
+import {palette} from './gallery.js';
+const $=id=>document.getElementById(id);
+const canvas=$('canvas'), picture=$('painting');
+const route = new URL(location.href), params=route.searchParams;
+let room=params.get('room')?.toUpperCase() ?? '', token=room?localStorage.getItem('gallery:'+room):null;
+let state=null, ink=[], stroke=null, paintPending=false, network=false, selected=palette[0];
+let syncOffset=0, timer=null, saveTimer=null, voting=false, inFlight=null;
+const setNotice=message=>{$('notice').textContent=message;};
+$('code').value=room;
+async function api(path, body){
+ const url='/api/'+path+(room?'?room='+encodeURIComponent(room):'');
+ const headers=token?{'X-Gallery-Seat':token}:{};
+ const response=await fetch(url,{cache:'no-store',headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error??'The gallery is unavailable.');
+ return data;
+}
+function draw(context,strokes){
+ for(const line of strokes){
+  context.lineWidth=line.size;context.strokeStyle=line.color;context.fillStyle=line.color;
+  context.lineCap='round';context.lineJoin='round';
+  const [first,...rest]=line.points;
+  context.beginPath();
+  if(!rest.length){context.arc(first[0],first[1],line.size/2,0,Math.PI*2);context.fill();}
+  else{
+   context.moveTo(...first);
+   for(const p of rest)context.lineTo(...p);
+   context.stroke();
+  }
+ }
+}
+function redraw(){
+ const ctx=canvas.getContext('2d');
+ ctx.clearRect(0,0,600,600);ctx.fillStyle='#fff4de';ctx.fillRect(0,0,600,600);
+ for(const hint of state?.seam??[]){
+  ctx.fillStyle=hint.color;ctx.globalAlpha=.7;ctx.fillRect(hint.x-3,hint.y-3,6,6);
+ }
+ ctx.globalAlpha=1;
+ draw(ctx,stroke?[...ink,stroke]:ink);
+}
+function mosaic(){
+ const ctx=picture.getContext('2d');
+ ctx.fillStyle='#fff4de';ctx.fillRect(0,0,picture.width,picture.height);
+ if(!state.tiles||!state.paintings)return;
+ const work=new Map(state.paintings.map(p=>[p.id,p.ink]));
+ state.seats.forEach((id,index)=>{
+  const tile=state.tiles[index];
+  ctx.save();
+  ctx.translate(tile.x*picture.width,tile.y*picture.height);
+  ctx.scale(tile.w*picture.width/600,tile.h*picture.height/600);
+  ctx.beginPath();ctx.rect(0,0,600,600);ctx.clip();
+  draw(ctx,work.get(id)??[]);ctx.restore();
+ });
+}
+const m=name=>document.createElement(name);
+const text=(name,value)=>{const el=m(name);el.textContent=value;return el;};
+function update(data){
+ const old=state;state=data;syncOffset=data.serverTime-Date.now();
+ if(data.token){token=data.token;room=data.room;localStorage.setItem('gallery:'+room,token);params.set('room',room);history.replaceState(null,'',route);}
+ if(data.phase!==old?.phase||data.round!==old?.round){stroke=null;ink=data.ink??[];voting=false;paintPending=false;}
+ $('entry').hidden=Boolean(data.me);$('lobby').hidden=data.phase!=='lobby';$('drawing').hidden=data.phase!=='drawing';
+ $('reveal').hidden=data.phase!=='reveal'&&data.phase!=='result';
+ $('invite').textContent='Room '+data.room;
+ $('prompt').textContent=data.prompt[0];$('hint').textContent=data.prompt[1];
+ $('room-count').textContent=data.players.length+'/32 players';
+ $('members').replaceChildren(...data.players.map(p=>text('li',p.name+(p.id===data.me?' (you)':''))));
+ $('start').hidden=!data.host;$('start').disabled=data.players.length<4;
+ $('waiting').textContent=data.players.length<4?'Invite at least four players.':data.host?'Start when everyone is here.':'Waiting for the host.';
+ $('drawing-prompt').textContent=data.prompt[0];
+ $('draw-state').textContent=data.submitted?'Piece submitted. Waiting for the other artists.':'Only tiny marks that meet your tile’s edges are visible before the reveal.';
+ for(const id of ['finish','undo','clear'])$(id).disabled=Boolean(data.submitted);
+ if(data.phase==='drawing')redraw();
+ if(data.phase==='reveal'||data.phase==='result'){
+  $('reveal-title').textContent=data.prompt[0];mosaic();
+  const me=data.players.find(p=>p.id===data.me);
+  const done=data.phase==='result', names=data.players.filter(p=>p.id!==data.me);
+  $('vote-help').textContent=done?'Exhibition results':me?.voted?'Vote recorded.':'Which other artist surprised you most?';
+  $('votes').replaceChildren(...(done?data.players.sort((a,b)=>(data.tally[b.id]??0)-(data.tally[a.id]??0)).map(p=>text('span',p.name+' · '+(data.tally[p.id]??0)+' votes')):
+   names.map(p=>{const b=text('button',p.name);b.disabled=Boolean(me?.voted)||voting;b.onclick=()=>{voting=true;void perform('vote',{artist:p.id});};return b;})));
+  $('again').hidden=!(done&&data.host);
+ }
+ clearInterval(timer);tick();timer=setInterval(tick,200);
+}
+function tick(){
+ if(!state?.closes)return;
+ const left=Math.max(0,Math.ceil((state.closes-(Date.now()+syncOffset))/1000));
+ $('clock').textContent=left+'s left';$('vote-clock').textContent=left+'s left';
+}
+async function perform(path,body){
+ if(path==='state'&&network)return;
+ if(inFlight)await inFlight;
+ network=true;
+ const operation=(async()=>{
+  try{update(await api(path,body));if(path!=='state')setNotice('');}
+  catch(e){setNotice(e.message);if(path==='vote')voting=false;}
+ })();
+ inFlight=operation;
+ await operation;
+ if(inFlight===operation){inFlight=null;network=false;}
+}
+$('entry-form').onsubmit=e=>{
+ e.preventDefault();
+ room=$('code').value.trim().toUpperCase();token=room?localStorage.getItem('gallery:'+room):null;
+ void perform(e.submitter?.value||'join',{name:$('name').value});
+};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(location.href);setNotice('Invite copied.');}catch{setNotice(location.href);}
+};
+$('start').onclick=()=>void perform('start',{});
+$('again').onclick=()=>void perform('again',{});
+$('finish').onclick=()=>{clearTimeout(saveTimer);paintPending=false;void perform('finish',{ink});};
+$('undo').onclick=()=>{ink.pop();redraw();queueSave();};
+$('clear').onclick=()=>{ink=[];redraw();queueSave();};
+$('download').onclick=()=>{const a=m('a');a.href=picture.toDataURL('image/png');a.download='curious-marvel.png';a.click();};
+$('palette').replaceChildren(...palette.map((color,index)=>{
+ const b=m('button');b.style.background=color;b.setAttribute('aria-label','Paint colour '+(index+1));b.setAttribute('aria-pressed',String(color===selected));
+ b.onclick=()=>{selected=color;for(const item of $('palette').children)item.setAttribute('aria-pressed',String(item===b));};return b;
+}));
+function point(e){
+ const r=canvas.getBoundingClientRect(), cap=n=>Math.max(0,Math.min(600,Math.round(n)));
+ return [cap((e.clientX-r.left)/r.width*600),cap((e.clientY-r.top)/r.height*600)];
+}
+canvas.onpointerdown=e=>{
+ if(state?.phase!=='drawing'||state.submitted||ink.length>=130)return;
+ canvas.setPointerCapture(e.pointerId);
+ stroke={color:selected,size:Number($('size').value),points:[point(e)]};redraw();
+};
+canvas.onpointermove=e=>{
+ if(!stroke||!canvas.hasPointerCapture(e.pointerId))return;
+ if(ink.reduce((n,line)=>n+line.points.length,stroke.points.length)>=2450)return;
+ const next=point(e),last=stroke.points.at(-1);
+ if(Math.hypot(next[0]-last[0],next[1]-last[1])<2)return;
+ stroke.points.push(next);redraw();
+};
+const endStroke=()=>{
+ if(!stroke)return;
+ ink.push(stroke);stroke=null;redraw();queueSave();
+};
+canvas.onpointerup=endStroke;canvas.onpointercancel=endStroke;
+function queueSave(){
+ paintPending=true;clearTimeout(saveTimer);saveTimer=setTimeout(save,460);
+}
+function save(){
+ if(!paintPending||state?.phase!=='drawing'||state.submitted)return;
+ if(network){saveTimer=setTimeout(save,220);return;}
+ paintPending=false;void perform('paint',{ink});
+}
+if(room&&token)void perform('state');
+setInterval(()=>{if(room&&token&&!network)void perform('state');},1150);

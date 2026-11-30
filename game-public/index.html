@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curious Marvel · Balagan</title><link rel="stylesheet" href="/gallery.css"></head>
+<body><header><a href="https://balagan.live/#games">← Balagan</a><strong>Curious Marvel</strong></header>
+<main>
+<section id="entry" class="card"><div class="museum"><i></i><i></i><i></i><i></i></div><div><h1>Curious Marvel</h1><p>Paint your piece in secret. Reveal what everyone made together.</p>
+<form id="entry-form"><label>Your name <input required maxlength="22" id="name" autocomplete="nickname"></label>
+<label>Room code <input maxlength="10" id="code" spellcheck="false" autocapitalize="characters"></label>
+<div class="buttons"><button value="create">Create room</button><button value="join">Join room</button></div></form>
+<p>Free party game for 4–32 people.</p></div></section>
+<section id="lobby" hidden class="card room"><h1>Your exhibition</h1><p id="invite"></p><button id="copy">Copy invite</button><h2 id="prompt"></h2><p id="hint"></p>
+<h3 id="room-count"></h3><ul id="members"></ul><button id="start" hidden>Start drawing</button><p id="waiting"></p></section>
+<section id="drawing" hidden><div class="bar"><strong id="drawing-prompt"></strong><span id="clock"></span></div>
+<div class="studio"><canvas id="canvas" width="600" height="600" aria-label="Your private piece of the painting"></canvas><div class="studio-tools">
+<div id="palette" aria-label="Paint colours"></div>
+<label>Brush thickness <input id="size" type="range" min="2" max="42" value="7"></label>
+<button id="undo">Undo</button><button id="clear">Clear</button><button id="finish">Submit piece</button><p id="draw-state"></p>
+</div></div></section>
+<section id="reveal" hidden><div class="bar"><h1 id="reveal-title"></h1><span id="vote-clock"></span></div>
+<canvas id="painting" width="900" height="680" aria-label="The combined painting"></canvas>
+<p id="vote-help"></p><div id="votes"></div><div class="buttons"><button id="download">Download painting</button><button id="again" hidden>Open next exhibition</button></div></section>
+<p id="notice" role="status"></p></main><script type="module" src="/play.js"></script></body></html>
