@@ -22,3 +22,4 @@ canvas{display:block;max-width:100%;width:100%;height:auto;background:#fff4de;bo
 #members{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.4rem;padding:0;list-style:none}
 #members li{background:#f2dec4;border-radius:.45rem;padding:.3rem .55rem}#notice{color:#992144}
 @media(max-width:650px){.card,.studio{grid-template-columns:1fr}.studio-tools label{flex-basis:100%}}
+.brand{display:inline-flex;gap:.5rem;align-items:center}.brand img{width:1.9rem;height:1.9rem;object-fit:contain}
