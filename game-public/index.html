@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curious Marvel · Balagan</title><link rel="stylesheet" href="/gallery.css"></head>
 <body><header><a href="https://balagan.live/#games">← Balagan</a><strong>Curious Marvel</strong></header>
 <main>
-<section id="entry" class="card"><div class="museum"><i></i><i></i><i></i><i></i></div><div><h1>Curious Marvel</h1><p>Paint your piece in secret. Reveal what everyone made together.</p>
+<section id="entry" class="card"><figure class="museum"><canvas id="sample-art" width="640" height="428" role="img" aria-label="Example four-tile painting"></canvas><figcaption><div><small id="sample-counter"></small><strong id="sample-name"></strong></div><div class="sample-nav"><button type="button" id="sample-prev" aria-label="Previous example">←</button><button type="button" id="sample-next" aria-label="Next example">→</button></div></figcaption></figure><div><h1>Curious Marvel</h1><p>Paint your piece in secret. Reveal what everyone made together.</p>
 <form id="entry-form"><label>Your name <input required maxlength="22" id="name" autocomplete="nickname"></label>
 <label>Room code <input maxlength="10" id="code" spellcheck="false" autocapitalize="characters"></label>
 <div class="buttons"><button value="create">Create room</button><button value="join">Join room</button></div></form>
@@ -18,4 +18,4 @@
 <section id="reveal" hidden><div class="bar"><h1 id="reveal-title"></h1><span id="vote-clock"></span></div>
 <canvas id="painting" width="900" height="680" aria-label="The combined painting"></canvas>
 <p id="vote-help"></p><div id="votes"></div><div class="buttons"><button id="download">Download painting</button><button id="again" hidden>Open next exhibition</button></div></section>
-<p id="notice" role="status"></p></main><script type="module" src="/play.js"></script></body></html>
+<p id="notice" role="status"></p></main><script type="module" src="/play.js"></script><script type="module" src="/samples.js"></script></body></html>

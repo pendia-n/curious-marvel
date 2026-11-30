@@ -1,0 +1,148 @@
+import { prompts } from './gallery.js';
+
+const canvas=document.querySelector('#sample-art');
+const context=canvas.getContext('2d');
+const width=canvas.width,height=canvas.height;
+const themes=[
+  {prompt:7,alt:'A paper teacup with a tiny sail rides over dark waves under red lightning.',inks:['#b9b1bd','#db976b','#527d83','#477382'],paint:storm},
+  {prompt:9,alt:'A sleepy ghost drifts between laundry machines and a clothesline.',inks:['#e9ae9d','#ebc097','#a6829a','#b4a7b0'],paint:laundry},
+  {prompt:14,alt:'A crescent moon in a necktie shows up for an interview.',inks:['#e0aa92','#657998','#b5988e','#ad725f'],paint:interview},
+  {prompt:15,alt:'A yellow bicycle pedals through bubbles and green seaweed.',inks:['#649f99','#9bb89b','#427f87','#5d9daa'],paint:bicycle},
+  {prompt:18,alt:'A penguin in a sunhat paints a warm desert horizon.',inks:['#d0979e','#dfac8a','#b46d69','#d68875'],paint:penguin},
+  {prompt:23,alt:'Jellyfish gather around a red lighthouse and its golden beam.',inks:['#677a9c','#857ea6','#617c82','#554967'],paint:lighthouse},
+];
+
+const ink='#302b39', pearl='#fcdfad', coral='#e38364', cloud='#ffe1c8';
+function oval(x,y,horizontal,vertical,color,angle=0) {
+  context.fillStyle=color;
+  context.beginPath();
+  context.ellipse(x,y,horizontal,vertical,angle,0,2*Math.PI);
+  context.fill();
+}
+function polygon(fill,points){
+  context.fillStyle=fill;
+  context.beginPath();
+  points.forEach(([x,y],i)=>i?context.lineTo(x,y):context.moveTo(x,y));
+  context.closePath();
+  context.fill();
+}
+function line(color,size,points){
+  context.strokeStyle=color;
+  context.lineWidth=size;
+  context.lineJoin='round';
+  context.lineCap='round';
+  context.beginPath();
+  points.forEach(([x,y],i)=>i?context.lineTo(x,y):context.moveTo(x,y));
+  context.stroke();
+}
+function wave(y,color,amplitude=.7){
+  line(color,6,Array.from({length:35},(_,i)=>[i*19,y+Math.sin(i*.72)*19*amplitude]));
+}
+function stage(colors,index){
+  colors.forEach((color,i)=>{
+    context.fillStyle=color;
+    context.fillRect((i%2)*width/2,Math.floor(i/2)*height/2,width/2+1,height/2+1);
+  });
+  for(let i=0;i<350;i++){
+    const x=(i*211.7+index*68.2)%width,y=(i*136.73+index*72)%height;
+    oval(x,y,i%17===0?3:1.3,1.1,i%2?'#f9e9ca44':'#2e294142',-.23);
+  }
+}
+function storm(){
+  oval(476,85,44,34,'#f7ddb5');
+  polygon('#b1536a',[[499,38],[467,108],[492,102],[463,183],[546,80],[518,83]]);
+  for(const y of [254,291,333,381,420])wave(y,y%2===0?'#e5b9a38c':'#efe0bd9e');
+  polygon(cloud,[[188,202],[426,194],[381,282],[234,282]]);
+  line(ink,9,[[188,202],[234,282],[381,282],[426,194]]);
+  line(ink,9,[[416,220],[465,228],[461,266],[411,271]]);
+  line('#65536a',8,[[303,199],[302,88]]);
+  polygon('#ed8e77',[[309,89],[313,183],[397,180]]);
+  oval(282,203,87,13,'#793e53');
+}
+function laundry(){
+  line('#5a454e',4,[[33,83],[151,114],[323,119],[577,74]]);
+  polygon('#fcdb96',[[120,101],[157,106],[151,161],[122,153],[102,161],[108,119]]);
+  polygon('#8f9f8b',[[478,88],[523,82],[531,126],[514,136],[486,135]]);
+  for(const x of [54,406]){
+    polygon('#d8abaa',[[x,266],[x+160,262],[x+181,405],[x+10,413]]);
+    oval(x+86,344,53,51,'#6b5c6c');
+    oval(x+86,344,40,39,'#a5b0aa');
+    line(cloud,5,[[x+53,359],[x+79,325],[x+115,346]]);
+  }
+  oval(317,242,76,82,cloud);
+  polygon(cloud,[[246,231],[389,232],[393,351],[362,330],[333,358],[308,336],[269,355],[245,336]]);
+  oval(293,234,7,13,ink);oval(339,234,7,13,ink);
+  oval(318,266,9,5,'#905b6d');
+}
+function interview(){
+  polygon('#edc199',[[0,252],[640,252],[640,430],[0,430]]);
+  line('#765764',7,[[0,305],[640,277]]);
+  polygon('#905348',[[53,302],[557,297],[602,389],[38,397]]);
+  oval(318,152,83,84,pearl);oval(352,127,65,66,'#657998');
+  oval(285,148,6,4,ink);oval(291,164,12,2,'#8a5661');
+  polygon('#8a5969',[[271,245],[311,218],[346,243],[353,321],[252,321]]);
+  polygon('#a83d58',[[306,241],[315,262],[311,304],[299,305],[299,265]]);
+  polygon('#f9e1bf',[[365,316],[491,311],[516,354],[390,361]]);
+  for(let i=0;i<3;i++)line('#755363',3,[[397,328+i*8],[485,326+i*8]]);
+  oval(113,257,44,31,'#b67b69');oval(113,240,46,12,'#eed0a1');
+  for(const p of [[88,105],[504,90],[516,154],[156,127],[427,70]]){
+    line(pearl,2,[[p[0]-8,p[1]],[p[0]+8,p[1]]]);
+    line(pearl,2,[[p[0],p[1]-8],[p[0],p[1]+8]]);
+  }
+}
+function bicycle(){
+  for(let i=0;i<21;i++){
+    const x=(i*83.2+39)%640,y=(i*59.9)%380;
+    oval(x,y,5+i%11,5+i%11,'#e3f2d56e');
+  }
+  for(const x of [54,110,492,572,622])line('#4a715f',9,[[x,428],[x-16,376],[x+8,349],[x-13,304]]);
+  for(const x of [187,448]){
+    oval(x,306,76,66,ink);oval(x,306,66,56,'#6a9c94');
+    for(let i=0;i<9;i++)line('#bac8a9',3,[[x,306],[x+64*Math.cos(i*.697),306+54*Math.sin(i*.697)]]);
+  }
+  line(pearl,14,[[187,306],[267,217],[391,218],[448,306],[305,306],[267,217],[365,202]]);
+  line(ink,12,[[253,208],[287,208],[307,191]]);
+  line(coral,11,[[398,239],[410,179],[463,175]]);
+  oval(305,310,19,17,ink);line(ink,8,[[305,310],[329,328],[350,327]]);
+}
+function penguin(){
+  oval(473,96,63,51,pearl);
+  polygon('#ba6f67',[[0,230],[185,183],[301,247],[475,185],[640,215],[640,432],[0,432]]);
+  polygon('#edac80',[[0,311],[197,284],[373,327],[517,289],[640,325],[640,428],[0,428]]);
+  oval(237,283,84,112,ink);oval(249,299,53,76,cloud);
+  oval(232,200,56,48,ink);oval(257,203,18,18,cloud);oval(262,201,6,7,ink);
+  polygon('#d58250',[[272,216],[311,226],[274,238]]);
+  oval(221,174,70,15,pearl);oval(212,160,41,21,pearl);
+  oval(214,378,31,12,'#e79c65');oval(271,381,30,12,'#e79c65');
+  line('#574951',12,[[364,405],[413,193],[466,405]]);
+  polygon(cloud,[[374,185],[470,184],[484,307],[363,308]]);
+  polygon('#b77b77',[[366,269],[411,230],[479,262],[480,304],[364,305]]);
+  line(ink,10,[[285,294],[319,275],[372,252]]);
+}
+function lighthouse(){
+  polygon('#edc18c71',[[290,137],[640,37],[640,133],[305,161]]);
+  polygon('#a05263',[[263,143],[309,143],[341,351],[225,351]]);
+  for(const y of [182,231,279])polygon(cloud,[[253-(y-182)*.16,y],[314+(y-182)*.16,y],[320+(y-182)*.16,y+19],[250-(y-182)*.16,y+19]]);
+  polygon(ink,[[249,143],[320,140],[284,113]]);
+  polygon('#c38b79',[[211,353],[331,340],[400,381],[195,397]]);
+  for(const y of [380,411])wave(y,'#a8b9b9');
+  for(const [x,y,s] of [[133,206,1],[507,258,.82],[546,171,.61],[103,120,.46],[415,151,.56]]){
+    oval(x,y,29*s,20*s,'#f2b8c4');
+    for(const i of [-1,0,1]){
+      line('#efd4c7',3*s,[[x+i*13*s,y+8*s],[x+(i*13-8)*s,y+30*s],[x+(i*13+7)*s,y+43*s]]);
+    }
+  }
+}
+let index=0;
+function show(){
+  const sample=themes[index],title=prompts[sample.prompt][0];
+  stage(sample.inks,index); sample.paint();
+  line('#fff0dcad',2,[[width/2,0],[width/2,height]]);
+  line('#fff0dcad',2,[[0,height/2],[width,height/2]]);
+  canvas.setAttribute('aria-label',sample.alt);
+  document.querySelector('#sample-name').textContent=title;
+  document.querySelector('#sample-counter').textContent='Example painting '+(index+1)+' of '+themes.length;
+}
+document.querySelector('#sample-prev').onclick=()=>{index=(index+themes.length-1)%themes.length;show();};
+document.querySelector('#sample-next').onclick=()=>{index=(index+1)%themes.length;show();};
+show();
