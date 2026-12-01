@@ -1,9 +1,11 @@
-import {palette} from './gallery.js';
+import {palette,tiles} from './gallery.js';
+import {machineSubjects,paintMachineTiles} from './samples.js';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'), picture=$('painting');
 const route = new URL(location.href), params=route.searchParams;
 let room=params.get('room')?.toUpperCase() ?? '', token=room?localStorage.getItem('gallery:'+room):null;
 let state=null, ink=[], stroke=null, paintPending=false, network=false, selected=palette[0];
+let solo=null, lastSubject=-1;
 let syncOffset=0, timer=null, saveTimer=null, voting=false, inFlight=null;
 const setNotice=message=>{$('notice').textContent=message;};
 $('code').value=room;
@@ -91,7 +93,7 @@ async function perform(path,body){
  if(inFlight)await inFlight;
  network=true;
  const operation=(async()=>{
-  try{update(await api(path,body));if(path!=='state')setNotice('');}
+  try{const data=await api(path,body);if(!solo){update(data);if(path!=='state')setNotice('');}}
   catch(e){setNotice(e.message);if(path==='vote')voting=false;}
  })();
  inFlight=operation;
@@ -107,8 +109,41 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);setNotice('Invite copied.');}catch{setNotice(location.href);}
 };
 $('start').onclick=()=>void perform('start',{});
-$('again').onclick=()=>void perform('again',{});
-$('finish').onclick=()=>{clearTimeout(saveTimer);paintPending=false;void perform('finish',{ink});};
+$('again').onclick=()=>{if(solo)startSolo();else void perform('again',{});};
+function startSolo(){
+ const count=machineSubjects.length;
+ const subject=lastSubject<0?Math.floor(Math.random()*count):(lastSubject+1+Math.floor(Math.random()*(count-1)))%count;
+ lastSubject=subject;
+ const tile=Math.floor(Math.random()*4);
+ solo={subject,tile};
+ clearInterval(timer);clearTimeout(saveTimer);
+ const prompt=machineSubjects[subject];
+ update({phase:'drawing',room:'',serverTime:Date.now(),prompt,me:'you',players:[{id:'you',name:'You'}]});
+ $('clock').textContent='';
+ $('draw-state').textContent='Paint your quarter. The machine is painting the other three.';
+ setNotice(prompt[1]+' '+['Top left','Top right','Bottom left','Bottom right'][tile]);
+}
+$('solo').onclick=startSolo;
+$('finish').onclick=()=>{
+ clearTimeout(saveTimer);paintPending=false;
+ if(!solo){void perform('finish',{ink});return;}
+ if(!ink.length){setNotice('Paint a mark before revealing the picture.');return;}
+ $('drawing').hidden=true;$('reveal').hidden=false;
+ $('reveal-title').textContent=machineSubjects[solo.subject][0];
+ $('vote-clock').textContent='';
+ $('vote-help').textContent='Your quarter and three painted by the machine.';
+ $('votes').replaceChildren();$('again').hidden=false;$('again').textContent='Paint another subject';
+ const ctx=picture.getContext('2d');
+ ctx.fillStyle='#fff4de';ctx.fillRect(0,0,picture.width,picture.height);
+ paintMachineTiles(picture,solo.subject,solo.tile);
+ const tile=tiles(4)[solo.tile];
+ ctx.save();
+ ctx.translate(tile.x*picture.width,tile.y*picture.height);
+ ctx.scale(tile.w*picture.width/600,tile.h*picture.height/600);
+ ctx.beginPath();ctx.rect(0,0,600,600);ctx.clip();draw(ctx,ink);ctx.restore();
+ state.phase='result';
+ setNotice('');
+};
 $('undo').onclick=()=>{ink.pop();redraw();queueSave();};
 $('clear').onclick=()=>{ink=[];redraw();queueSave();};
 $('download').onclick=()=>{const a=m('a');a.href=picture.toDataURL('image/png');a.download='curious-marvel.png';a.click();};
@@ -138,6 +173,7 @@ const endStroke=()=>{
 };
 canvas.onpointerup=endStroke;canvas.onpointercancel=endStroke;
 function queueSave(){
+ if(solo)return;
  paintPending=true;clearTimeout(saveTimer);saveTimer=setTimeout(save,460);
 }
 function save(){
@@ -146,4 +182,4 @@ function save(){
  paintPending=false;void perform('paint',{ink});
 }
 if(room&&token)void perform('state');
-setInterval(()=>{if(room&&token&&!network)void perform('state');},1150);
+setInterval(()=>{if(!solo&&room&&token&&!network)void perform('state');},1150);

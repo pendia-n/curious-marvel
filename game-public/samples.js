@@ -1,7 +1,7 @@
 import { prompts } from './gallery.js';
 
 const canvas=document.querySelector('#sample-art');
-const context=canvas.getContext('2d');
+let context=canvas.getContext('2d');
 const width=canvas.width,height=canvas.height;
 const themes=[
   {prompt:7,alt:'A paper teacup with a tiny sail rides over dark waves under red lightning.',inks:['#b9b1bd','#db976b','#527d83','#477382'],paint:storm},
@@ -132,6 +132,21 @@ function lighthouse(){
       line('#efd4c7',3*s,[[x+i*13*s,y+8*s],[x+(i*13-8)*s,y+30*s],[x+(i*13+7)*s,y+43*s]]);
     }
   }
+}
+export const machineSubjects=themes.map(theme=>prompts[theme.prompt]);
+export function paintMachineTiles(target,subject,humanTile) {
+ const theme=themes[subject];
+ const previous=context;
+ context=target.getContext('2d');
+ context.save();
+ try{
+  context.scale(target.width/width,target.height/height);
+  context.beginPath();
+  for(let i=0;i<4;i++)if(i!==humanTile)context.rect(i%2*width/2,Math.floor(i/2)*height/2,width/2,height/2);
+  context.clip();
+  stage(theme.inks,subject);
+  theme.paint();
+ }finally{context.restore();context=previous;}
 }
 let index=0;
 function show(){
