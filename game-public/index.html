@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curious Marvel · Balagan</title><link rel="stylesheet" href="/gallery.css"><link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico"><script src="https://balagan.live/locale.js" defer></script></head>
-<body><header><a href="https://balagan.live/#games">← Balagan</a><strong class="brand"><img src="/logo.svg" alt="">Curious Marvel</strong></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curious Marvel · Balagan</title><link rel="stylesheet" href="/gallery.css"><link rel="icon" type="image/svg+xml" href="/curious.svg"><script src="https://balagan.live/locale.js" defer></script></head>
+<body><header><a href="https://balagan.live/#games">← Balagan</a><strong class="brand"><img src="/curious.svg" alt="">Curious Marvel</strong></header>
 <main>
 <section id="entry" class="card"><figure class="museum"><canvas id="sample-art" width="640" height="428" role="img" aria-label="Example four-tile painting"></canvas><figcaption><div><small id="sample-counter"></small><strong id="sample-name"></strong></div><div class="sample-nav"><button type="button" id="sample-prev" aria-label="Previous example">←</button><button type="button" id="sample-next" aria-label="Next example">→</button></div></figcaption></figure><div><h1>Curious Marvel</h1><p data-l10n="Paint your piece in secret. Reveal what everyone made together.">Paint your piece in secret. Reveal what everyone made together.</p>
 <form id="entry-form"><label>Your name <input required maxlength="22" id="name" autocomplete="nickname"></label>
 <label>Room code <input maxlength="10" id="code" spellcheck="false" autocapitalize="characters"></label>
 <div class="buttons"><button value="create" data-l10n="Create room">Create room</button><button value="join" data-l10n="Join room">Join room</button></div></form>
-<button type="button" id="solo">Paint an original prompt</button><button type="button" id="solo-famous">Paint a famous-work study</button><p data-l10n="Free party game for 4–32 people.">Free party game for 4–32 people.</p></div></section>
+<button type="button" id="solo">Paint an original prompt · vs machine</button><button type="button" id="solo-famous">Paint a famous-work study · vs machine</button><p data-l10n="Free party game for 4–32 people.">Free party game for 4–32 people.</p></div></section>
 <section id="lobby" hidden class="card room"><h1>Your exhibition</h1><p id="invite"></p><button id="copy">Copy invite</button><h2 id="prompt"></h2><p id="hint"></p>
 <h3 id="room-count"></h3><ul id="members"></ul><button id="start" hidden data-l10n="Start drawing">Start drawing</button><p id="waiting"></p></section>
 <section id="drawing" hidden><div class="bar"><strong id="drawing-prompt"></strong><span id="clock"></span></div>
