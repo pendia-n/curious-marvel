@@ -133,9 +133,58 @@ function lighthouse(){
     }
   }
 }
-export const machineSubjects=themes.map(theme=>prompts[theme.prompt]);
+const originals = [
+ ['A lighthouse for moths','Paint warm light through dark trees.'],
+ ['A bookshop in a whale','Paint curved shelves and a reader.'],
+ ['Kites over a noodle stall','Paint bright sails above a steaming awning.'],
+ ['A moonlit rooftop garden','Paint climbing vines under the moon.'],
+ ['A greenhouse in a teacup','Paint greenery framed by glass.'],
+ ['A mountain wearing a scarf','Paint the scarf curling around a peak.'],
+ ['Lunch atop a cloud','Paint a picnic above the clouds.'],
+ ['Lanterns under a frozen lake','Paint amber glows under cracked ice.'],
+ ['A village built on bells','Paint cottages balancing on bronze bells.'],
+ ['A weather station run by cats','Paint the cats and their storm instruments.'],
+ ['Crows operating a ferry','Paint dark wings against pale water.'],
+ ['A garden of keys','Paint different keys on leafy stems.'],
+ ['Jellyfish at a bus stop','Paint bells drifting around a shelter.'],
+ ['Umbrellas that grow on trees','Paint umbrella shapes among branches.'],
+ ['A snail with a market stall','Paint fruit and a striped awning.'],
+ ['An octopus learning drums','Paint curled arms reaching for drums.'],
+ ['A fox barbershop','Paint a striped pole and a customer.'],
+ ['A bicycle full of flowers','Paint wheels under a basket of flowers.'],
+ ['Three robots bake a cake','Paint an oven and an improbable cake.'],
+ ['A snowman at the beach','Paint snow next to a summer sea.'],
+ ['A parade of mismatched socks','Paint socks under strings of flags.'],
+ ['A frog choir in a washbasin','Paint a circle of singing frogs.'],
+ ['A bridge that changes colour at noon','Paint the bridge shifting from blue to gold.'],
+ ['Night shift at a planet repair shop','Paint a crescent planet above a workbench.'],
+ ['Fireflies at an outdoor cinema','Paint lights around a distant screen.'],
+ ['A kitchen on a midnight train','Paint warm windows and dark tracks.'],
+];
+const layouts = [
+ ['#647b9b','#355467','#f6cd91'],
+ ['#6b8d82','#426656','#e9b38e'],
+ ['#b2827c','#6a4859','#f5d69c'],
+ ['#53607e','#39344f','#f4bd86'],
+];
+export const machineSubjects=[...prompts,...originals];
+
+function paintBackdrop(subject) {
+ const [sky,ground,light]=layouts[subject%layouts.length];
+ const horizon=height*(.45+(subject%5)*.045);
+ const x=width*(.23+(subject%8)*.076);
+ stage([sky,sky,ground,ground],subject);
+ polygon(ground,[[0,horizon],[width,horizon],[width,height],[0,height]]);
+ oval(x,horizon*.48,28+subject%5*5,25+subject%5*5,light);
+ for(let i=0;i<6;i++){
+  const px=i*width/5, y=horizon+(i*19+subject*11)%75;
+  if(subject%2===0)wave(y+i*14,'#efe0bd55',.2+subject%4*.16);
+  else polygon('#30273980',[[px-66,y],[px,y-44-i%3*13],[px+72,y],[px+56,height],[px-62,height]]);
+ }
+}
+
 export function paintMachineTiles(target,subject,humanTile) {
- const theme=themes[subject];
+ const theme=themes.find(item=>item.prompt===subject);
  const previous=context;
  context=target.getContext('2d');
  context.save();
@@ -144,8 +193,8 @@ export function paintMachineTiles(target,subject,humanTile) {
   context.beginPath();
   for(let i=0;i<4;i++)if(i!==humanTile)context.rect(i%2*width/2,Math.floor(i/2)*height/2,width/2,height/2);
   context.clip();
-  stage(theme.inks,subject);
-  theme.paint();
+  if(theme){stage(theme.inks,subject);theme.paint();}
+  else paintBackdrop(subject);
  }finally{context.restore();context=previous;}
 }
 let index=0;
