@@ -1,3 +1,4 @@
+import { famousWorks } from './famous-works.js';
 import { prompts } from './gallery.js';
 
 const canvas=document.querySelector('#sample-art');
@@ -167,7 +168,52 @@ const layouts = [
  ['#b2827c','#6a4859','#f5d69c'],
  ['#53607e','#39344f','#f4bd86'],
 ];
-export const machineSubjects=[...prompts,...originals];
+export const originalCount=prompts.length+originals.length;
+export const machineSubjects=[...prompts,...originals,...famousWorks.map(([title,,guide])=>[title,guide])];
+
+function paintStudy(kind,index){
+ const [sky,ground,light]=layouts[index%layouts.length];
+ const x=width*(.36+(index%6)*.05),y=height*.53;
+ stage([sky,sky,ground,ground],index);
+ if(kind==='portrait'){
+  oval(x,y+height*.37,width*.30,height*.34,'#30263c');
+  oval(x,y-48,60,78,'#30263c',-.13);
+  oval(x+8,y-48,44,58,'#cc9b82',-.13);
+  line(light,6,[[x-14,y-53],[x+5,y-56],[x+26,y-54]]);
+  oval(x+46,y-17,7,10,'#f8e5bb');
+ }else if(kind==='room'||kind==='town'){
+  polygon('#382c3e',[[0,0],[width*.31,height*.47],[width,height*.44],[width,height],[0,height]]);
+  for(let i=0;i<5;i++){
+   const left=width*(.07+i*.177),top=height*(.13+i%2*.13);
+   polygon(i%2?ground:sky,[[left,top],[left+72,top-18],[left+81,top+182],[left,top+196]]);
+   polygon(light,[[left+15,top+26],[left+57,top+22],[left+57,top+77],[left+15,top+77]]);
+  }
+  for(const end of [0,width*.23,width*.75,width])line('#e2b79a83',3,[[width*.53,height*.47],[end,height]]);
+ }else if(kind==='wave'){
+  const crest=[[0,height*.86],[width*.12,height*.60],[width*.31,height*.29],[width*.48,height*.22],[width*.61,height*.27],[width*.53,height*.34],[width*.42,height*.35],[width*.31,height*.61],[width,height*.75],[width,height],[0,height]];
+  polygon('#24496b',crest);
+  line('#fff0d6',11,crest.slice(1,8));
+  for(let i=0;i<12;i++)oval(width*(.40+i*.016),height*(.25+(i*19%10)*.016),4+i%4,3,'#fff0d6');
+ }else if(kind==='water'){
+  oval(x,height*.32,28,28,light);
+  polygon('#324b64',[[0,y],[width,y],[width,height],[0,height]]);
+  for(let i=0;i<12;i++)wave(y+9+i*16,i%3?'#acbdba75':light,.13+(index%5)*.09);
+  polygon('#352c3f',[[x-55,y+6],[x+63,y+6],[x+34,y+19],[x-33,y+19]]);
+ }else if(kind==='night'){
+  oval(x,height*.25,28,28,light);
+  for(let i=0;i<19;i++){
+   const px=(i*89+index*33)%width,py=(i*43+index*12)%(height*.55);
+   oval(px,py,4+i%4,4+i%3,light);
+  }
+  polygon('#2c253b',[[0,height*.62],[width*.28,height*.69],[width*.62,height*.47],[width,height*.67],[width,height],[0,height]]);
+ }else{
+  for(let i=0;i<3;i++){
+   const y0=height*(.33+i*.15),dx=index%6*15;
+   polygon([sky,ground,'#393848'][i],[[0,y0+47],[width*.18,y0+dx-31],[width*.52,y0+21],[width*.77,y0-dx],[width,y0+54],[width,height],[0,height]]);
+  }
+  line(light,5,[[width*.16,height],[width*.33,height*.81],[x,height*.68],[width*.87,height*.63]]);
+ }
+}
 
 function paintBackdrop(subject) {
  const [sky,ground,light]=layouts[subject%layouts.length];
@@ -194,7 +240,8 @@ export function paintMachineTiles(target,subject,humanTile) {
   for(let i=0;i<4;i++)if(i!==humanTile)context.rect(i%2*width/2,Math.floor(i/2)*height/2,width/2,height/2);
   context.clip();
   if(theme){stage(theme.inks,subject);theme.paint();}
-  else paintBackdrop(subject);
+  else if(subject<originalCount)paintBackdrop(subject);
+  else paintStudy(famousWorks[subject-originalCount][1],subject-originalCount);
  }finally{context.restore();context=previous;}
 }
 let index=0;

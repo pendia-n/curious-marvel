@@ -1,5 +1,5 @@
 import {palette,tiles} from './gallery.js';
-import {machineSubjects,paintMachineTiles} from './samples.js';
+import {machineSubjects,originalCount,paintMachineTiles} from './samples.js';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'), picture=$('painting');
 const route = new URL(location.href), params=route.searchParams;
@@ -109,13 +109,15 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);setNotice('Invite copied.');}catch{setNotice(location.href);}
 };
 $('start').onclick=()=>void perform('start',{});
-$('again').onclick=()=>{if(solo)startSolo();else void perform('again',{});};
-function startSolo(){
- const count=machineSubjects.length;
- const subject=lastSubject<0?Math.floor(Math.random()*count):(lastSubject+1+Math.floor(Math.random()*(count-1)))%count;
+$('again').onclick=()=>{if(solo)startSolo(solo.deck);else void perform('again',{});};
+function startSolo(deck){
+ const offset=deck==='famous'?originalCount:0;
+ const count=deck==='famous'?machineSubjects.length-originalCount:originalCount;
+ let subject=offset+Math.floor(Math.random()*count);
+ if(subject===lastSubject)subject=offset+(subject-offset+1)%count;
  lastSubject=subject;
  const tile=Math.floor(Math.random()*4);
- solo={subject,tile};
+ solo={subject,tile,deck};
  clearInterval(timer);clearTimeout(saveTimer);
  const prompt=machineSubjects[subject];
  update({phase:'drawing',room:'',serverTime:Date.now(),prompt,me:'you',players:[{id:'you',name:'You'}]});
@@ -123,7 +125,8 @@ function startSolo(){
  $('draw-state').textContent='Paint your quarter. The machine is painting the other three.';
  setNotice(prompt[1]+' '+['Top left','Top right','Bottom left','Bottom right'][tile]);
 }
-$('solo').onclick=startSolo;
+$('solo').onclick=()=>startSolo('original');
+$('solo-famous').onclick=()=>startSolo('famous');
 $('finish').onclick=()=>{
  clearTimeout(saveTimer);paintPending=false;
  if(!solo){void perform('finish',{ink});return;}
