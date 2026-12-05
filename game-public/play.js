@@ -6,7 +6,7 @@ const canvas=$('canvas'), picture=$('painting');
 const route = new URL(location.href), params=route.searchParams;
 let room=params.get('room')?.toUpperCase() ?? '', token=room?localStorage.getItem('gallery:'+room):null;
 let state=null, ink=[], stroke=null, paintPending=false, network=false, selected=palette[0];
-let tool='brush';
+let tool='brush',mirrorDrawing=false;
 let solo=null, lastSubject=-1;
 let syncOffset=0, timer=null, saveTimer=null, voting=false, inFlight=null;
 const setNotice=message=>{$('notice').textContent=message;};
@@ -27,7 +27,7 @@ function redraw(){
   ctx.fillStyle=hint.color;ctx.globalAlpha=.7;ctx.fillRect(hint.x-3,hint.y-3,6,6);
  }
  ctx.globalAlpha=1;
- draw(ctx,stroke?[...ink,stroke]:ink);
+ draw(ctx,stroke?[...ink,stroke,...(mirrorDrawing?[{...stroke,points:stroke.points.map(([x,y])=>[600-x,y])}]:[])]:ink);
 }
 function mosaic(){
  const ctx=picture.getContext('2d');
@@ -158,7 +158,7 @@ function point(e){
  return [cap((e.clientX-r.left)/r.width*600),cap((e.clientY-r.top)/r.height*600)];
 }
 canvas.onpointerdown=e=>{
- if(state?.phase!=='drawing'||state.submitted||ink.length>=130)return;
+ if(state?.phase!=='drawing'||state.submitted||ink.length>=(mirrorDrawing?128:130))return;
  canvas.setPointerCapture(e.pointerId);
  stroke={tool,color:tool==='eraser'?'#fff4de':selected,size:Number($('size').value),points:[point(e)]};redraw();
 };
@@ -171,10 +171,10 @@ canvas.onpointermove=e=>{
 };
 $('tool').onchange=()=>tool=$('tool').value;
 $('custom-color').oninput=()=>selected=$('custom-color').value;
-$('mirror').onclick=()=>{ink.push({tool:'flip',color:'#ffffff',size:1,points:[[0,0]]});redraw();queueSave();};
+$('mirror').onclick=()=>{mirrorDrawing=!mirrorDrawing;$('mirror').setAttribute('aria-pressed',String(mirrorDrawing));$('mirror').textContent=mirrorDrawing?'Symmetry on · vertical axis':'Symmetry off · vertical axis';};
 const endStroke=()=>{
  if(!stroke)return;
- ink.push(stroke);stroke=null;redraw();queueSave();
+ ink.push(stroke);if(mirrorDrawing)ink.push({...stroke,points:stroke.points.map(([x,y])=>[600-x,y])});stroke=null;redraw();queueSave();
 };
 canvas.onpointerup=endStroke;canvas.onpointercancel=endStroke;
 function queueSave(){

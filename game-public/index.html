@@ -11,11 +11,11 @@
 <h3 id="room-count"></h3><ul id="members"></ul><button id="start" hidden data-l10n="Start drawing">Start drawing</button><p id="waiting"></p></section>
 <section id="drawing" hidden><div class="bar"><strong id="drawing-prompt"></strong><span id="clock"></span></div>
 <div class="studio"><canvas id="canvas" width="600" height="600" aria-label="Your private piece of the painting"></canvas><div class="studio-tools">
-<label>Tool <select id="tool"><option value="brush">Brush</option><option value="line">Straight stroke</option><option value="eraser">Eraser</option><option value="fill">Bucket fill</option><option value="rectangle">Rectangle</option><option value="triangle">Triangle</option><option value="ellipse">Circle / ellipse</option></select></label><label>Any colour <input type="color" id="custom-color" value="#231a29"></label><button id="mirror">Mirror across vertical axis</button><div id="palette" aria-label="Paint colours"></div>
+<label>Tool <select id="tool"><option value="brush">Brush</option><option value="line">Straight stroke</option><option value="eraser">Eraser</option><option value="fill">Bucket fill</option><option value="rectangle">Rectangle</option><option value="triangle">Triangle</option><option value="ellipse">Circle / ellipse</option></select></label><label>Any colour <input type="color" id="custom-color" value="#231a29"></label><button id="mirror" aria-pressed="false">Symmetry off · vertical axis</button><div id="palette" aria-label="Paint colours"></div>
 <label>Brush thickness <input id="size" type="range" min="2" max="42" value="7"></label>
 <button id="undo">Undo</button><button id="clear">Clear</button><button id="finish">Submit piece</button><p id="draw-state"></p>
 </div></div></section>
 <section id="reveal" hidden><div class="bar"><h1 id="reveal-title"></h1><span id="vote-clock"></span></div>
 <canvas id="painting" width="900" height="680" aria-label="The combined painting"></canvas>
 <p id="vote-help"></p><div id="votes"></div><div class="buttons"><button id="download" data-l10n="Download painting">Download painting</button><button id="again" hidden>Open next exhibition</button></div></section>
-<p id="notice" role="status"></p></main><script type="module" src="/play.js?v=2"></script><script type="module" src="/samples.js"></script></body></html>
+<p id="notice" role="status"></p></main><script type="module" src="/play.js?v=3"></script><script type="module" src="/samples.js"></script></body></html>
