@@ -164,7 +164,7 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  if(!stroke||!canvas.hasPointerCapture(e.pointerId))return;
- if(ink.reduce((n,line)=>n+line.points.length,stroke.points.length)>=2450)return;
+ if(ink.reduce((n,line)=>n+line.points.length,stroke.points.length*(mirrorDrawing?2:1))>=2450)return;
  const next=point(e),last=stroke.points.at(-1);
  if(Math.hypot(next[0]-last[0],next[1]-last[1])<2)return;
  if(['line','rectangle','triangle','ellipse'].includes(tool))stroke.points=[stroke.points[0],next];else if(tool!=='fill')stroke.points.push(next);redraw();
