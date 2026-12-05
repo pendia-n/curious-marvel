@@ -1,3 +1,4 @@
+import {renderInk} from './paint-engine.js';
 import {palette,tiles} from './gallery.js';
 import {machineSubjects,originalCount,paintMachineTiles} from './samples.js';
 const $=id=>document.getElementById(id);
@@ -5,6 +6,7 @@ const canvas=$('canvas'), picture=$('painting');
 const route = new URL(location.href), params=route.searchParams;
 let room=params.get('room')?.toUpperCase() ?? '', token=room?localStorage.getItem('gallery:'+room):null;
 let state=null, ink=[], stroke=null, paintPending=false, network=false, selected=palette[0];
+let tool='brush';
 let solo=null, lastSubject=-1;
 let syncOffset=0, timer=null, saveTimer=null, voting=false, inFlight=null;
 const setNotice=message=>{$('notice').textContent=message;};
@@ -17,20 +19,7 @@ async function api(path, body){
  if(!response.ok)throw Error(data.error??'The gallery is unavailable.');
  return data;
 }
-function draw(context,strokes){
- for(const line of strokes){
-  context.lineWidth=line.size;context.strokeStyle=line.color;context.fillStyle=line.color;
-  context.lineCap='round';context.lineJoin='round';
-  const [first,...rest]=line.points;
-  context.beginPath();
-  if(!rest.length){context.arc(first[0],first[1],line.size/2,0,Math.PI*2);context.fill();}
-  else{
-   context.moveTo(...first);
-   for(const p of rest)context.lineTo(...p);
-   context.stroke();
-  }
- }
-}
+const draw=renderInk;
 function redraw(){
  const ctx=canvas.getContext('2d');
  ctx.clearRect(0,0,600,600);ctx.fillStyle='#fff4de';ctx.fillRect(0,0,600,600);
@@ -51,7 +40,7 @@ function mosaic(){
   ctx.translate(tile.x*picture.width,tile.y*picture.height);
   ctx.scale(tile.w*picture.width/600,tile.h*picture.height/600);
   ctx.beginPath();ctx.rect(0,0,600,600);ctx.clip();
-  draw(ctx,work.get(id)??[]);ctx.restore();
+  const tileCanvas=document.createElement('canvas');tileCanvas.width=tileCanvas.height=600;const tileCtx=tileCanvas.getContext('2d');tileCtx.fillStyle='#fff4de';tileCtx.fillRect(0,0,600,600);draw(tileCtx,work.get(id)??[]);ctx.drawImage(tileCanvas,0,0);ctx.restore();
  });
 }
 const m=name=>document.createElement(name);
@@ -63,10 +52,15 @@ function update(data){
  $('entry').hidden=Boolean(data.me);$('lobby').hidden=data.phase!=='lobby';$('drawing').hidden=data.phase!=='drawing';
  $('reveal').hidden=data.phase!=='reveal'&&data.phase!=='result';
  $('invite').textContent='Room '+data.room;
+ const invite=$('hub-invite');invite.hidden=data.phase!=='lobby';if(data.phase==='lobby'&&!invite.src)invite.src='https://balagan.live/pair-invites.html?room='+data.room+'#compose:curious-marvel';
  $('prompt').textContent=data.prompt[0];$('hint').textContent=data.prompt[1];
- $('room-count').textContent=data.players.length+'/32 players';
+ $('room-count').textContent=data.players.length+'/'+data.capacity+' players';
  $('members').replaceChildren(...data.players.map(p=>text('li',p.name+(p.id===data.me?' (you)':''))));
- $('start').hidden=!data.host;$('start').disabled=data.players.length<4;
+ $('start').hidden=!data.host;$('start').disabled=data.players.length!==data.capacity;
+ $('capacity-adjust').hidden=!data.host;
+ $('room-capacity').value=String(data.capacity);
+ for(const option of $('room-capacity').options)option.disabled=Number(option.value)<data.players.length||Number(option.value)>data.capacity;
+ $('lobby-clock').textContent=Math.max(0,Math.ceil((data.waitingUntil-(Date.now()+syncOffset))/1000))+'s to fill the room';
  $('waiting').textContent=data.players.length<4?'Invite at least four players.':data.host?'Start when everyone is here.':'Waiting for the host.';
  $('drawing-prompt').textContent=data.prompt[0];
  $('draw-state').textContent=data.submitted?'Piece submitted. Waiting for the other artists.':'Only tiny marks that meet your tile’s edges are visible before the reveal.';
@@ -86,6 +80,7 @@ function update(data){
 function tick(){
  if(!state?.closes)return;
  const left=Math.max(0,Math.ceil((state.closes-(Date.now()+syncOffset))/1000));
+ if(state.phase==='lobby')$('lobby-clock').textContent=left+'s to fill the room';
  $('clock').textContent=left+'s left';$('vote-clock').textContent=left+'s left';
 }
 async function perform(path,body){
@@ -103,18 +98,21 @@ async function perform(path,body){
 $('entry-form').onsubmit=e=>{
  e.preventDefault();
  room=$('code').value.trim().toUpperCase();token=room?localStorage.getItem('gallery:'+room):null;
- void perform(e.submitter?.value||'join',{name:$('name').value});
+ void perform(e.submitter?.value||'join',{name:$('name').value,capacity:Number($('capacity').value)});
 };
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);setNotice('Invite copied.');}catch{setNotice(location.href);}
 };
+$('resize').onclick=()=>void perform('resize',{capacity:Number($('room-capacity').value)});
+$('share-invite').onclick=async()=>{const message='Paint with me · Room '+room;try{await navigator.share({title:'Curious Marvel',text:message,url:location.href});}catch{await navigator.clipboard.writeText(message+' '+location.href);setNotice('Room invitation copied: '+room);}};
 $('start').onclick=()=>void perform('start',{});
 $('again').onclick=()=>{if(solo)startSolo(solo.deck);else void perform('again',{});};
 function startSolo(deck){
  const offset=deck==='famous'?originalCount:0;
  const count=deck==='famous'?machineSubjects.length-originalCount:originalCount;
- let subject=offset+Math.floor(Math.random()*count);
- if(subject===lastSubject)subject=offset+(subject-offset+1)%count;
+ const chosen=$('study').value;
+ let subject=chosen!==''?Number(chosen):offset+Math.floor(Math.random()*count);
+ if(chosen===''&&subject===lastSubject)subject=offset+(subject-offset+1)%count;
  lastSubject=subject;
  const tile=Math.floor(Math.random()*4);
  solo={subject,tile,deck};
@@ -125,6 +123,7 @@ function startSolo(deck){
  $('draw-state').textContent='Paint your quarter. The machine is painting the other three.';
  setNotice(prompt[1]+' '+['Top left','Top right','Bottom left','Bottom right'][tile]);
 }
+machineSubjects.forEach(([title],index)=>{const option=new Option(title,String(index));$('study').add(option);});
 $('solo').onclick=()=>startSolo('original');
 $('solo-famous').onclick=()=>startSolo('famous');
 $('finish').onclick=()=>{
@@ -143,7 +142,7 @@ $('finish').onclick=()=>{
  ctx.save();
  ctx.translate(tile.x*picture.width,tile.y*picture.height);
  ctx.scale(tile.w*picture.width/600,tile.h*picture.height/600);
- ctx.beginPath();ctx.rect(0,0,600,600);ctx.clip();draw(ctx,ink);ctx.restore();
+ ctx.beginPath();ctx.rect(0,0,600,600);ctx.clip();const own=document.createElement('canvas');own.width=own.height=600;const ownCtx=own.getContext('2d');ownCtx.fillStyle='#fff4de';ownCtx.fillRect(0,0,600,600);draw(ownCtx,ink);ctx.drawImage(own,0,0);ctx.restore();
  state.phase='result';
  setNotice('');
 };
@@ -161,15 +160,18 @@ function point(e){
 canvas.onpointerdown=e=>{
  if(state?.phase!=='drawing'||state.submitted||ink.length>=130)return;
  canvas.setPointerCapture(e.pointerId);
- stroke={color:selected,size:Number($('size').value),points:[point(e)]};redraw();
+ stroke={tool,color:tool==='eraser'?'#fff4de':selected,size:Number($('size').value),points:[point(e)]};redraw();
 };
 canvas.onpointermove=e=>{
  if(!stroke||!canvas.hasPointerCapture(e.pointerId))return;
  if(ink.reduce((n,line)=>n+line.points.length,stroke.points.length)>=2450)return;
  const next=point(e),last=stroke.points.at(-1);
  if(Math.hypot(next[0]-last[0],next[1]-last[1])<2)return;
- stroke.points.push(next);redraw();
+ if(['line','rectangle','triangle','ellipse'].includes(tool))stroke.points=[stroke.points[0],next];else if(tool!=='fill')stroke.points.push(next);redraw();
 };
+$('tool').onchange=()=>tool=$('tool').value;
+$('custom-color').oninput=()=>selected=$('custom-color').value;
+$('mirror').onclick=()=>{ink.push({tool:'flip',color:'#ffffff',size:1,points:[[0,0]]});redraw();queueSave();};
 const endStroke=()=>{
  if(!stroke)return;
  ink.push(stroke);stroke=null;redraw();queueSave();

@@ -369,6 +369,28 @@ function paintLandStudy(seed,title='A garden'){
   for(let i=0;i<34;i++)flower((i*67+seed*11)%width,310+(i*31)%110,.65+(i%3)*.2,['#d9756d','#f2ca7d','#d5a5a9'][i%3]);
  }
 }
+function paintAmbassadors(seed){
+ const g=context.createLinearGradient(0,0,640,428);g.addColorStop(0,'#173e34');g.addColorStop(.5,'#52735a');g.addColorStop(1,'#153f39');context.fillStyle=g;context.fillRect(0,0,640,428);
+ for(let i=0;i<34;i++){const x=i*20;line(i%2?'#aac19344':'#062b2e88',7,[[x,0],[x+5,95],[x-3,210],[x+2,345]]);}
+ polygon('#b4a07b',[[0,344],[640,344],[640,428],[0,428]]);for(let y=350;y<430;y+=17)for(let x=0;x<640;x+=34)polygon((x/34+y/17)%2<1?'#6c6860':'#bcb393',[[x,y],[x+33,y],[x+40,y+16],[x+4,y+16]]);
+ for(const [x,coat,cap] of [[145,'#262b31','#222329'],[490,'#463934','#453c36']]){
+  const cloth=context.createLinearGradient(x-65,160,x+65,350);cloth.addColorStop(0,coat);cloth.addColorStop(.5,'#6f685c');cloth.addColorStop(1,coat);context.fillStyle=cloth;context.beginPath();context.moveTo(x-54,175);context.quadraticCurveTo(x-90,235,x-83,366);context.lineTo(x+71,366);context.quadraticCurveTo(x+90,233,x+43,175);context.fill();
+  oval(x,135,35,48,'#b98a67');oval(x-8,127,23,36,'#d7b08b');oval(x+11,160,20,20,'#675047');polygon(cap,[[x-44,102],[x-33,79],[x+28,78],[x+46,102],[x+30,113],[x-36,112]]);
+  line('#402e2c',2,[[x-18,128],[x-8,125]]);line('#402e2c',2,[[x+8,126],[x+18,129]]);oval(x-12,130,2,2,'#262329');oval(x+12,130,2,2,'#262329');line('#986c52',2,[[x+2,130],[x-3,146],[x+4,147]]);line('#754d45',2,[[x-8,155],[x+8,155]]);
+  for(let n=0;n<18;n++)line('#aa9c7d33',1,[[x-51+n*6,205],[x-63+n*7,345]]);
+  polygon('#e4d4b8',[[x-25,178],[x,205],[x+22,178],[x+12,214],[x-10,214]]);oval(x+48,242,14,9,'#d8b493');
+ }
+ polygon('#805446',[[226,188],[415,188],[433,328],[211,328]]);for(let y=208;y<320;y+=22)for(let x=224;x<419;x+=22){oval(x+(y%3),y,7,5,'#c7a361');line('#453940',1,[[x-7,y],[x+7,y]]);}
+ polygon('#aa835e',[[211,188],[431,188],[439,197],[205,197]]);polygon('#aa835e',[[207,271],[437,271],[442,280],[203,280]]);
+ oval(283,162,28,28,'#b09a6b');for(let n=0;n<6;n++)line('#576f68',1,[[259,148+n*6],[309,148+n*6]]);line('#d6bc84',3,[[279,131],[290,191]]);oval(354,172,26,10,'#c5ad7f');line('#b9a376',2,[[330,172],[355,140],[378,173]]);for(let n=0;n<7;n++)line('#ddd0ab',1,[[244,242+n*3],[286,238+n*3]]);polygon('#d6c6a5',[[242,232],[286,227],[305,244],[260,250]]);
+ // Anamorphic skull lies diagonally across the foreground.
+ context.save();context.translate(328,369);context.rotate(-.43);context.scale(2.4,.48);oval(0,0,28,24,'#cbbda1');oval(-10,-3,8,7,'#574d43');oval(10,-3,8,7,'#574d43');polygon('#726957',[[-3,1],[4,1],[1,9]]);for(let n=0;n<7;n++)line('#756952',1,[[-14+n*4,11],[-14+n*4,20]]);context.restore();
+}
+function paintedFinish(seed){
+ context.save();context.globalAlpha=.13;
+ for(let i=0;i<4600;i++){const x=(i*73.619+seed*17)%640,y=(i*47.113+seed*23)%428;context.fillStyle=i%3?'#e8cfa1':'#232b33';context.fillRect(x,y,1+(i%4),.6+(i%2));}
+ context.restore();
+}
 function paintPortraitStudy(seed,title='A portrait',guide=''){
  storybookBackdrop(seed,'#968090','#50485d');
  polygon('#3b3545',[[0,0],[175,0],[211,428],[0,428]]);polygon('#3b3545',[[481,0],[640,0],[640,428],[453,428]]);
@@ -415,6 +437,8 @@ function paintOriginalStudy(seed,title,guide){
 }
 function paintFamousStudy(seed,title,kind,guide){
  const name=title.toLowerCase();
+ if(name.includes('ambassadors')){paintAmbassadors(seed);return;}
+ if(name.includes('ambassadors')){paintAmbassadors(seed);return;}
  if(name.includes('milkmaid')){paintMilkmaid(seed);return;}
  if(kind==='wave'){paintWave(seed);return;}
  if(kind==='night'){paintNight(seed);if(name.includes('third of may')){oval(319,279,28,63,'#f5ead2');for(let i=0;i<11;i++)line('#282b3c',10,[[40+i*52,314],[45+i*52,360]]);}return;}
@@ -449,6 +473,7 @@ export function paintMachineTiles(target,subject,humanTile) {
    if(subject<originalCount)paintOriginalStudy(subject,title,guide);
    else {const [,kind,description]=famousWorks[subject-originalCount]??[];paintFamousStudy(subject,title,kind??'land',description??guide);}
   }
+  paintedFinish(subject);
  }finally{context.restore();context=previous;}
 }
 let index=0;

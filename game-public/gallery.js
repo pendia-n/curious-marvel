@@ -26,10 +26,7 @@ export const prompts = [
 ]
 export const palette = ['#231a29','#9d2e57','#e05347','#ef9b3a','#e2be44','#69965b','#17867c','#3069a3','#6b50a2','#e8afc2','#8b5439','#fff4de']
 export function tiles(count) {
-  const rows = Math.floor(Math.sqrt(count)), items = []
-  for (let y=0;y<rows;y++) {
-    const columns = Math.floor(count / rows) + (y < count % rows ? 1 : 0)
-    for (let x=0;x<columns;x++) items.push({ x:x/columns, y:y/rows, w:1/columns, h:1/rows })
-  }
-  return items
+ const pairs=count/2,rows=Math.max(1,Math.round(Math.sqrt(count/1.5))),items=[];
+ for(let y=0;y<rows;y++){const columns=2*(Math.floor(pairs/rows)+(y<pairs%rows?1:0));for(let x=0;x<columns;x++)items.push({x:x/columns,y:y/rows,w:1/columns,h:1/rows});}
+ return items;
 }

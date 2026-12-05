@@ -3,7 +3,7 @@ import { prompts, palette, tiles } from './game-public/gallery.js';
 const day = 86400000;
 const json = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const codePattern = /^[A-F0-9]{10}$/;
-const paths = ['state','join','start','paint','finish','vote','again'];
+const paths = ['state','join','start','paint','finish','vote','again','resize'];
 const cleanName = value => typeof value==='string' ? value.trim().slice(0,22) : '';
 const key = () => crypto.randomUUID();
 function shuffled(list){
@@ -44,7 +44,7 @@ function cleanInk(strokes){
  let count=0;
  const clean=[];
  for(const stroke of strokes){
-  if(!stroke||!palette.includes(stroke.color)||!Number.isFinite(stroke.size)||stroke.size<1||stroke.size>42||!Array.isArray(stroke.points)||!stroke.points.length)return null;
+  if(!stroke||!/^#[0-9a-f]{6}$/i.test(stroke.color)||!Number.isFinite(stroke.size)||stroke.size<1||stroke.size>42||!Array.isArray(stroke.points)||!stroke.points.length)return null;
   count+=stroke.points.length;
   if(count>2500)return null;
   const points=[];
@@ -52,7 +52,8 @@ function cleanInk(strokes){
    if(!Array.isArray(point)||point.length!==2||point.some(v=>!Number.isInteger(v)||v<0||v>600))return null;
    points.push(point);
   }
-  clean.push({color:stroke.color,size:stroke.size,points});
+  if(!['brush','eraser','fill','line','rectangle','triangle','ellipse','flip'].includes(stroke.tool??'brush'))return null;
+  clean.push({color:stroke.color,size:stroke.size,points,tool:stroke.tool??'brush'});
  }
  return clean;
 }
@@ -60,6 +61,9 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);
   if(url.pathname==='/api/health')return json({ok:true,game:'curious-marvel'});
+  if(url.pathname==='/rooms')return env.ASSETS.fetch(new Request(url.origin+'/rooms.html',request));
+  if(url.pathname==='/api/room-status'){const code=url.searchParams.get('room')??'';if(!codePattern.test(code))return json({open:false});return env.GALLERIES.get(env.GALLERIES.idFromName(code)).fetch('https://gallery/status',{method:'POST',body:'{}'});}
+  if(url.pathname==='/api/rooms')return env.GALLERIES.get(env.GALLERIES.idFromName('directory')).fetch('https://gallery/list',{method:'POST',body:'{}'});
   if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(request);
   const path=url.pathname.slice(5);
   if(!['create',...paths].includes(path))return json({error:'Unknown gallery action.'},404);
@@ -73,15 +77,18 @@ export default {
   const supplied=url.searchParams.get('room')?.toUpperCase()??'';
   const room=path==='create'?crypto.randomUUID().replaceAll('-','').slice(0,10).toUpperCase():supplied;
   if(!codePattern.test(room))return json({error:'Enter a valid invite code.'},400);
-  return env.GALLERIES.get(env.GALLERIES.idFromName(room)).fetch('https://gallery/'+path,{
+  const reply=await env.GALLERIES.get(env.GALLERIES.idFromName(room)).fetch('https://gallery/'+path,{
    method:'POST',body:JSON.stringify({room,token:request.headers.get('X-Gallery-Seat'),body})
   });
+  if(reply.ok){const data=await reply.clone().json();await env.GALLERIES.get(env.GALLERIES.idFromName('directory')).fetch('https://gallery/register',{method:'POST',body:JSON.stringify(data)});}
+  return reply;
  }
 };
 export class Gallery extends DurableObject {
  constructor(ctx,env){
   super(ctx,env);
   this.db=ctx.storage.sql;
+  this.db.exec('CREATE TABLE IF NOT EXISTS directory (code TEXT PRIMARY KEY, payload TEXT NOT NULL, expires INTEGER NOT NULL)');
   this.db.exec('CREATE TABLE IF NOT EXISTS gallery (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
   this.db.exec('CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, name TEXT NOT NULL, ink TEXT NOT NULL, submitted INTEGER NOT NULL, vote TEXT)');
  }
@@ -94,7 +101,7 @@ export class Gallery extends DurableObject {
  add(name){
   const id=key(),token=key()+key();
   this.db.exec("INSERT INTO players VALUES (?,?,?,'[]',0,NULL)",id,token,name);
-  return {id,token};
+  return {id,token,ink:'[]',submitted:0,vote:null};
  }
  response(room,seat){
   const players=this.players();
@@ -102,7 +109,7 @@ export class Gallery extends DurableObject {
   const tally=Object.create(null);
   if(room.phase==='result')for(const p of players)if(p.vote)tally[p.vote]=(tally[p.vote]??0)+1;
   return {
-   room:room.code, phase:room.phase, round:room.round, closes:room.closes, serverTime:Date.now(),
+   capacity:room.capacity??32,expires:room.expires,waitingUntil:room.waitingUntil??room.expires,room:room.code, phase:room.phase, round:room.round, closes:room.closes, serverTime:Date.now(),
    me:seat?.id??null, host:room.host===seat?.id,
    ...(seat&&room.phase==='drawing'?{ink:JSON.parse(seat.ink),submitted:Boolean(seat.submitted),seam:edgeHints(seats,players,seat.id)}:{}),
    prompt:prompts[room.prompt],
@@ -114,12 +121,13 @@ export class Gallery extends DurableObject {
  }
  advance(room,now){
   if(room.phase==='drawing'&&(now>=room.closes||this.db.exec('SELECT count(*) n FROM players WHERE submitted=0').one().n===0)){
-   room.phase='reveal';room.closes=now+30000;this.save(room);
+   room.phase='reveal';room.closes=Math.min(now+30000,room.gameEnds??now+30000);this.save(room);
   }
   if(room.phase==='reveal'&&(now>=room.closes||this.db.exec('SELECT count(*) n FROM players WHERE vote IS NULL').one().n===0)){
    room.phase='result';room.closes=null;this.save(room);
   }
  }
+ startDrawing(room,now){room.seats=shuffled(this.players().map(p=>p.id));room.phase='drawing';room.closes=now+420000;room.gameEnds=room.closes;room.expires=now+day;this.save(room);}
  async alarm(){
   const room=this.read();
   if(!room)return;
@@ -130,14 +138,19 @@ export class Gallery extends DurableObject {
   await this.ctx.storage.setAlarm(room.closes??room.expires);
  }
  async fetch(request){
-  const {room:code,token,body}=await request.json();
+  const payload=await request.json();
+  const internalPath=new URL(request.url).pathname;
+  if(internalPath==='/status'){const r=this.read();return json({open:Boolean(r&&r.phase==='lobby'&&r.expires>Date.now()&&this.players().length<(r.capacity??32)),expires:r?.waitingUntil??r?.expires});}
+  if(internalPath==='/register'){if(payload.phase==='lobby'&&payload.players.length<payload.capacity)this.db.exec('INSERT OR REPLACE INTO directory VALUES (?,?,?)',payload.room,JSON.stringify({code:payload.room,count:payload.players.length,capacity:payload.capacity,expires:payload.waitingUntil,prompt:payload.prompt[0]}),payload.waitingUntil);else this.db.exec('DELETE FROM directory WHERE code=?',payload.room);return json({ok:true});}
+  if(internalPath==='/list'){this.db.exec('DELETE FROM directory WHERE expires<=?',Date.now());return json({rooms:this.db.exec('SELECT payload FROM directory ORDER BY rowid').toArray().map(r=>JSON.parse(r.payload))});}
+  const {room:code,token,body}=payload;
   const path=new URL(request.url).pathname.slice(1), now=Date.now();
   const response=this.ctx.storage.transactionSync(()=>{
    let room=this.read();
    if(path==='create'){
-    if(room||!cleanName(body.name))return json({error:'Enter a display name.'},400);
+    if(room||!cleanName(body.name)||![4,6,8,10,12,14,16,18,20,22,24,26,28,30,32].includes(body.capacity))return json({error:'Enter a display name.'},400);
     const seat=this.add(cleanName(body.name));
-    room={code,host:seat.id,phase:'lobby',prompt:Math.floor(Math.random()*prompts.length),seats:[],round:1,expires:now+day,closes:null};
+    room={code,host:seat.id,phase:'lobby',prompt:Math.floor(Math.random()*prompts.length),seats:[],round:1,capacity:body.capacity,waitingUntil:now+300000,expires:now+300000,closes:now+300000};
     this.save(room);
     return json({...this.response(room,seat),token:seat.token},201);
    }
@@ -146,19 +159,23 @@ export class Gallery extends DurableObject {
    this.advance(room,now);
    if(path==='join'&&!seat){
     if(room.phase!=='lobby')return json({error:'The exhibition has already started.'},409);
-    if(this.players().length>=32)return json({error:'This room has 32 players already.'},409);
+    if(this.players().length>=(room.capacity??32))return json({error:'This room has 32 players already.'},409);
     const name=cleanName(body.name);
     if(!name)return json({error:'Enter a display name.'},400);
     const joined=this.add(name);
+    if(this.players().length===(room.capacity??32))this.startDrawing(room,now);
     return json({...this.response(room,joined),token:joined.token},201);
    }
    if(!seat)return json({error:'Join with the room invite.'},401);
-   if(path==='start'){
+   if(path==='resize'){
+    const count=this.players().length;
+    if(!this.ctx||room.host!==seat.id||room.phase!=='lobby'||![4,6,8,10,12,14,16,18,20,22,24,26,28,30,32].includes(body.capacity)||body.capacity<count||body.capacity>room.capacity)return json({error:'Choose an even capacity between the joined count and current capacity.'},409);
+    room.capacity=body.capacity;this.save(room);if(count===room.capacity)this.startDrawing(room,now);
+   }else if(path==='start'){
     if(room.host!==seat.id||room.phase!=='lobby')return json({error:'The host starts the exhibition.'},403);
     const players=this.players();
-    if(players.length<4)return json({error:'Invite at least four players.'},409);
-    room.seats=shuffled(players.map(p=>p.id));
-    room.phase='drawing';room.closes=now+45000;this.save(room);
+    if(players.length<4||players.length%2||players.length!==(room.capacity??32))return json({error:'Invite at least four players.'},409);
+    this.startDrawing(room,now);
    }else if(path==='paint'||path==='finish'){
     if(room.phase!=='drawing'||seat.submitted)return json({error:'Drawing has closed for this seat.'},409);
     const ink=cleanInk(body.ink);
@@ -175,7 +192,7 @@ export class Gallery extends DurableObject {
    }else if(path==='again'){
     if(room.host!==seat.id||room.phase!=='result')return json({error:'The host can open the next exhibition after voting.'},403);
     const offset=1+Math.floor(Math.random()*(prompts.length-1));
-    room.prompt=(room.prompt+offset)%prompts.length;room.phase='lobby';room.round++;room.closes=null;room.seats=[];
+    room.prompt=(room.prompt+offset)%prompts.length;room.phase='lobby';room.round++;room.closes=now+300000;room.waitingUntil=now+300000;room.expires=now+300000;room.seats=[];
     this.db.exec("UPDATE players SET ink='[]',submitted=0,vote=NULL");this.save(room);
    }
    return json(this.response(room,seat));
