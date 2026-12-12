@@ -1,3 +1,4 @@
+import {gameAuth} from './auto-session.js';
 import { DurableObject } from 'cloudflare:workers';
 import { prompts, palette, tiles } from './game-public/gallery.js';
 const day = 86400000;
@@ -60,6 +61,7 @@ function cleanInk(strokes){
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
+  if(url.pathname.startsWith('/auth/'))return await gameAuth(request,env,'curious-marvel')??json({},404);
   if(url.pathname==='/api/health')return json({ok:true,game:'curious-marvel'});
   if(url.pathname==='/rooms')return env.ASSETS.fetch(new Request(url.origin+'/rooms.html',request));
   if(url.pathname==='/api/room-status'){const code=url.searchParams.get('room')??'';if(!codePattern.test(code))return json({open:false});return env.GALLERIES.get(env.GALLERIES.idFromName(code)).fetch('https://gallery/status',{method:'POST',body:'{}'});}

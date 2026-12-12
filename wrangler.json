@@ -5,6 +5,7 @@
  "workers_dev":false,
  "routes":[{"pattern":"curious-marvel.balagan.live","custom_domain":true}],
  "assets":{"directory":"./game-public","binding":"ASSETS","run_worker_first":true},
+ "services":[{"binding":"BALAGAN","service":"balagan"}],
  "durable_objects":{"bindings":[{"name":"GALLERIES","class_name":"Gallery"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["Gallery"]}]
 }
