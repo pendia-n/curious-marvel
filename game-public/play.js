@@ -98,7 +98,7 @@ async function perform(path,body){
 $('entry-form').onsubmit=e=>{
  e.preventDefault();
  room=$('code').value.trim().toUpperCase();token=room?localStorage.getItem('gallery:'+room):null;
- void perform(e.submitter?.value||'join',{name:$('name').value,capacity:Number($('capacity').value)});
+ void perform(e.submitter?.value||'join',{name:$('name').value.trim() || 'Guest '+crypto.randomUUID().slice(0,5),capacity:Number($('capacity').value)});
 };
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);setNotice('Invite copied.');}catch{setNotice(location.href);}
